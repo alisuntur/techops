@@ -1,5 +1,8 @@
 using System.Security.Claims;
 using System.Text;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -14,6 +17,19 @@ var builder = WebApplication.CreateBuilder(args);
 QuestPDF.Settings.License = LicenseType.Community;
 
 builder.Services.AddControllers();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 10,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
+});
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddOpenApi();
 builder.Services.AddSwaggerGen(options =>
@@ -43,7 +59,10 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("Frontend", policy =>
     {
-        policy.WithOrigins("http://localhost:5173", "http://127.0.0.1:5173")
+        policy.WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+                ?? (builder.Environment.IsDevelopment()
+                    ? new[] { "http://localhost:5173", "http://127.0.0.1:5173" }
+                    : Array.Empty<string>()))
             .AllowAnyHeader()
             .AllowAnyMethod();
     });
@@ -54,6 +73,19 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 var jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>()
     ?? throw new InvalidOperationException("Jwt configuration is missing.");
+
+if (string.IsNullOrWhiteSpace(jwtOptions.Issuer) || string.IsNullOrWhiteSpace(jwtOptions.Audience)
+    || jwtOptions.ExpiresInMinutes is < 1 or > 1440)
+{
+    throw new InvalidOperationException("JWT issuer, audience and expiration must be configured.");
+}
+
+if (!builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing")
+    && (jwtOptions.Secret.StartsWith("development-only", StringComparison.Ordinal)
+        || jwtOptions.Secret.StartsWith("docker-compose-local", StringComparison.Ordinal)))
+{
+    throw new InvalidOperationException("A non-demo JWT secret is required outside local development.");
+}
 
 if (Encoding.UTF8.GetByteCount(jwtOptions.Secret) < 32)
 {
@@ -82,9 +114,20 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ClockSkew = TimeSpan.FromMinutes(1)
         };
     });
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
 
 var app = builder.Build();
+var demoMode = app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing");
+if (!demoMode && (app.Configuration.GetValue<bool>("TechOps:SeedOperationalDataOnStartup")
+    || args.Any(arg => string.Equals(arg, "--reset-operational-data", StringComparison.OrdinalIgnoreCase))))
+{
+    throw new InvalidOperationException("Demo seeding and reset are disabled outside Development and Testing.");
+}
 
 if (args.Any(arg => string.Equals(arg, "--reset-operational-data", StringComparison.OrdinalIgnoreCase)))
 {
@@ -112,7 +155,9 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseRouting();
 app.UseCors("Frontend");
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
