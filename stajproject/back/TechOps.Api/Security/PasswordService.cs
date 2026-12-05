@@ -11,7 +11,8 @@ public interface IPasswordService
 public sealed class PasswordService : IPasswordService
 {
     private const string Algorithm = "pbkdf2-sha256";
-    private const int Iterations = 100_000;
+    private const int Iterations = 600_000;
+    private const int MaxVerificationIterations = 2_000_000;
     private const int SaltSize = 16;
     private const int HashSize = 32;
 
@@ -25,7 +26,36 @@ public sealed class PasswordService : IPasswordService
 
     public bool VerifyPassword(string password, string passwordHash)
     {
-        var parts = passwordHash.Split('$');
+        if (string.IsNullOrEmpty(passwordHash)) return false;
+        var parts = passwordHash.Split('
+        if (parts.Length != 4 || parts[0] != Algorithm || !int.TryParse(parts[1], out var iterations)
+            || iterations < 100_000 || iterations > MaxVerificationIterations)
+        {
+            return false;
+        }
+
+        try
+        {
+            var salt = Convert.FromBase64String(parts[2]);
+            var expectedHash = Convert.FromBase64String(parts[3]);
+            if (salt.Length < SaltSize || expectedHash.Length != HashSize) return false;
+            var actualHash = DeriveHash(password, salt, iterations);
+
+            return CryptographicOperations.FixedTimeEquals(actualHash, expectedHash);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+
+    private static byte[] DeriveHash(string password, byte[] salt, int iterations)
+    {
+        using var pbkdf2 = new Rfc2898DeriveBytes(password, salt, iterations, HashAlgorithmName.SHA256);
+        return pbkdf2.GetBytes(HashSize);
+    }
+}
+);
         if (parts.Length != 4 || parts[0] != Algorithm || !int.TryParse(parts[1], out var iterations))
         {
             return false;

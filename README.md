@@ -335,3 +335,12 @@ stajproject/
       UiState.tsx
 ```
 
+
+## Security hardening (proposed revision)
+
+- API endpoints require authentication by default; login and health are explicitly anonymous.
+- Login requests are limited to 10 per minute per observed client IP (in-memory, per instance). Behind a proxy this may be shared by users; production needs trusted proxy configuration and distributed limits.
+- New password hashes use PBKDF2-SHA256 with 600,000 iterations; existing 100,000-iteration demo hashes remain supported. Malformed or excessive iteration counts are rejected.
+- Docker demo ports bind to loopback only. Demo seed/reset is blocked outside Development and Testing. For a local demo use Development configuration or Compose; never expose demo accounts publicly.
+- Outside local development, configure a unique random JWT secret via `Jwt__Secret`, database credentials via `ConnectionStrings__DefaultConnection`, and allowed frontend origins via `Cors__AllowedOrigins__0`. Rotate any previously used public demo secrets. The committed demo defaults are not production credentials.
+- These changes do not constitute a complete security audit; tests and runtime verification are still required.
