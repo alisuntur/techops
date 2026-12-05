@@ -1,4 +1,34 @@
-# TechOps O&M Yönetim Paneli
+# TechOps — Operations & Maintenance Management
+
+**Enterprise operations MVP | ASP.NET Core · React · PostgreSQL · Docker**
+
+[English overview](#english-overview) · [Türkçe](#proje-hakkında) · [Kurulum](#hızlı-başlatma) · [Testler](#kontrol-komutları)
+
+## English overview
+
+TechOps centralizes technical facility operations: fault tracking, preventive maintenance, periodic inspections, equipment history, shift handovers and management reporting. It is a portfolio MVP with demonstration data, not a claim of production deployment.
+
+- **Business value:** operational visibility, traceable work history, and standardized reporting.
+- **Backend:** ASP.NET Core Web API (.NET 9), EF Core, PostgreSQL, JWT authentication and role-based authorization.
+- **Frontend:** React, TypeScript, Vite and Tailwind CSS.
+- **Reporting:** Excel (ClosedXML) and PDF (QuestPDF).
+- **Engineering:** Docker Compose, database migrations, dependency injection and documented integration-test scenarios.
+
+### Quick start (English)
+
+Clone the repository and run from its root with Docker running:
+
+```bash
+docker compose up --build
+```
+
+Open http://localhost:5173. The API is available at http://localhost:5162; see the Turkish setup section for local development and demo credentials. Use demo credentials only in an isolated local environment.
+
+### Verification and limitations
+
+The current architecture is an ASP.NET Core application organized into controllers, services, entities and data access. Some controllers directly use EF Core and contain business rules; a separate domain layer, explicit state transitions and broader automated coverage are future improvements. Existing integration-test scenarios cover authentication, authorization and report exports. No independent test run was performed for this documentation revision.
+
+## Proje hakkında
 
 TechOps O&M; teknik tesis operasyonlarını, arıza kayıtlarını, planlı bakım süreçlerini, periyodik testleri, vardiya devirlerini, ekipman geçmişini ve yönetici raporlarını tek panelde toplayan kurumsal MVP projesidir.
 
@@ -116,6 +146,8 @@ Manuel komut:
 docker compose down
 ```
 
+**Dikkat:** Aşağıdaki komutlar yerel PostgreSQL volume verilerini siler. Yalnızca demo ortamında, gerekli yedekleri aldıktan sonra kullanın.
+
 Veri volume'unu da sıfırlamak için:
 
 ```powershell
@@ -135,7 +167,7 @@ Gereksinimler:
 | Araç | Sürüm |
 |---|---|
 | .NET SDK | 9.x |
-| Node.js | 20.x veya üstü önerilir |
+| Node.js | 22.12+ veya uyumlu daha yeni LTS önerilir |
 | PostgreSQL | Local PostgreSQL kurulumu |
 | npm | Node ile gelen sürüm yeterlidir |
 
@@ -154,7 +186,7 @@ Frontend paketleri:
 
 ```powershell
 cd stajproject\front
-npm install
+npm ci
 $env:VITE_API_BASE_URL="http://localhost:5162"
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
@@ -210,7 +242,7 @@ React + TypeScript frontend, ASP.NET Core Web API backend, PostgreSQL, JWT rol b
 Odak noktam: teknik operasyon süreçlerini tek panelde izlenebilir, raporlanabilir ve sunuma hazır hale getirmekti.
 ```
 
-Detaylı paylaşım taslağı için `LINKEDIN-PAYLASIM.md` dosyasına bakın.
+Bu bölüm demo sunumu için önerilen paylaşım akışıdır.
 
 ## Kontrol Komutları
 
@@ -252,13 +284,22 @@ npm run lint
 
 ## Kalite Durumu
 
-Son doğrulamalarda backend build, frontend build, frontend lint, integration test, API health/login smoke ve Excel/PDF export smoke kontrolleri başarılı çalıştırılmıştır.
+Önceki proje dokümantasyonunda backend/frontend build, lint, integration test ve smoke kontrollerinin başarılı olduğu raporlanmıştır. Bu README düzenlemesinde bu kontroller yeniden çalıştırılmamıştır.
+
+## Geliştirme yol haritası
+
+- İş kurallarını controller katmanından ayrıştırmak ve izin verilen durum geçişlerini test etmek.
+- Üretim ortamı için demo seed, JWT secret ve bağlantı ayarlarını ayrı yapılandırmak.
+- Unit/integration test kapsamını artırmak ve GitHub Actions ile build, lint ve test kontrollerini otomatikleştirmek.
+- Büyük veri kümelerinde sayfalama ve sorgu performansını değerlendirmek.
+
+Bu maddeler mevcut özellik değil, önerilen sonraki çalışmalardır.
 
 ## Proje Yapısı
 
 ```text
+docker-compose.yml
 stajproject/
-  docker-compose.yml
   projeyi-ac.bat
   projeyi-kapat.bat
   docker-ac.bat
