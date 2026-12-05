@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - techops-postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -33,8 +33,9 @@ services:
       Jwt__Secret: docker-compose-local-secret-key-change-before-production-2026
       Jwt__ExpiresInMinutes: 120
       TechOps__ApplyMigrationsOnStartup: "true"
+      TechOps__SeedOperationalDataOnStartup: "true"
     ports:
-      - "5162:8080"
+      - "127.0.0.1:5162:8080"
 
   frontend:
     container_name: techops-frontend
@@ -46,7 +47,7 @@ services:
     depends_on:
       - api
     ports:
-      - "5173:80"
+      - "127.0.0.1:5173:80"
 
 volumes:
   techops-postgres-data:
