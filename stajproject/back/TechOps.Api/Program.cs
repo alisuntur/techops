@@ -62,6 +62,8 @@ if (Encoding.UTF8.GetByteCount(jwtOptions.Secret) < 32)
 
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
 builder.Services.AddScoped<IPasswordService, PasswordService>();
+builder.Services.AddScoped<IFaultService, FaultService>();
+builder.Services.AddScoped<IFaultActivityHandler, FaultActivityHandler>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IOperationalDataSeeder, OperationalDataSeeder>();
