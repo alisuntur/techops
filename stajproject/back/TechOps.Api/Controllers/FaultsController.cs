@@ -6,6 +6,7 @@ using TechOps.Api.Data;
 using TechOps.Api.Entities;
 using TechOps.Api.Enums;
 using TechOps.Api.Models;
+using TechOps.Api.Services;
 
 namespace TechOps.Api.Controllers;
 
@@ -352,7 +353,7 @@ public sealed class FaultsController(AppDbContext dbContext) : ControllerBase
             return BadRequest(new { message = "Yeni durum mevcut durumdan farklı olmalıdır." });
         }
 
-        if (!IsAllowedTransition(fault.Status, targetStatus))
+        if (!FaultStateMachine.CanTransition(fault.Status, targetStatus))
         {
             return BadRequest(new { message = $"{fault.Status} durumundan {targetStatus} durumuna geçiş yapılamaz." });
         }
@@ -420,7 +421,7 @@ public sealed class FaultsController(AppDbContext dbContext) : ControllerBase
             return BadRequest(new { message = "Arıza zaten çözüldü durumunda." });
         }
 
-        if (!IsAllowedTransition(fault.Status, FaultStatus.Resolved))
+        if (!FaultStateMachine.CanTransition(fault.Status, FaultStatus.Resolved))
         {
             return BadRequest(new { message = $"{fault.Status} durumundan Resolved durumuna geçiş yapılamaz." });
         }
@@ -469,7 +470,7 @@ public sealed class FaultsController(AppDbContext dbContext) : ControllerBase
             return BadRequest(new { message = "Arıza zaten kapatılmış durumda." });
         }
 
-        if (fault.Status != FaultStatus.Resolved)
+        if (!FaultStateMachine.CanTransition(fault.Status, FaultStatus.Closed))
         {
             return BadRequest(new { message = "Arıza kapatılmadan önce çözüldü durumuna alınmalıdır." });
         }
@@ -547,18 +548,6 @@ public sealed class FaultsController(AppDbContext dbContext) : ControllerBase
             Note = note,
             CreatedAt = createdAt
         };
-
-    private static bool IsAllowedTransition(FaultStatus currentStatus, FaultStatus targetStatus) => currentStatus switch
-    {
-        FaultStatus.New => targetStatus is FaultStatus.Assigned or FaultStatus.InReview or FaultStatus.Waiting,
-        FaultStatus.Assigned => targetStatus is FaultStatus.InReview or FaultStatus.InProgress or FaultStatus.Waiting,
-        FaultStatus.InReview => targetStatus is FaultStatus.InProgress or FaultStatus.Waiting or FaultStatus.Resolved,
-        FaultStatus.InProgress => targetStatus is FaultStatus.Waiting or FaultStatus.Resolved,
-        FaultStatus.Waiting => targetStatus is FaultStatus.InReview or FaultStatus.InProgress or FaultStatus.Resolved,
-        FaultStatus.Resolved => targetStatus is FaultStatus.Closed or FaultStatus.InProgress,
-        FaultStatus.Closed => false,
-        _ => false
-    };
 
     private static bool TryParseStatus(string? status, out FaultStatus parsedStatus)
     {
